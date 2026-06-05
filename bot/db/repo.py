@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import DEFAULT_FILTERS, BotSettings, BusinessConn, SavedItem, SubBot, User
@@ -92,20 +92,17 @@ async def set_consent(session: AsyncSession, tg_id: int) -> None:
 async def search_saved(
     session: AsyncSession, owner_tg_id: int, query: str, limit: int = 20
 ) -> list[SavedItem]:
-    safe_query = '"' + query.replace('"', '""') + '"'
-    rows = await session.execute(
-        text(
-            "SELECT rowid FROM saved_items_fts "
-            "WHERE saved_items_fts MATCH :q ORDER BY rank LIMIT :lim"
-        ),
-        {"q": safe_query, "lim": limit * 5},
-    )
-    ids = [row[0] for row in rows]
-    if not ids:
-        return []
+    escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
     result = await session.scalars(
         select(SavedItem)
-        .where(SavedItem.id.in_(ids), SavedItem.owner_tg_id == owner_tg_id)
+        .where(
+            SavedItem.owner_tg_id == owner_tg_id,
+            or_(
+                SavedItem.text.ilike(pattern, escape="\\"),
+                SavedItem.from_name.ilike(pattern, escape="\\"),
+            ),
+        )
         .order_by(SavedItem.id.desc())
         .limit(limit)
     )
