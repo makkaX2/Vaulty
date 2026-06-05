@@ -86,7 +86,7 @@ async def saved_item_exists(session: AsyncSession, owner_tg_id: int, file_unique
 async def set_consent(session: AsyncSession, tg_id: int) -> None:
     user = await get_or_create_user(session, tg_id)
     user.consented = True
-    user.consented_at = datetime.now(timezone.utc)
+    user.consented_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 async def search_saved(
