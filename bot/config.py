@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     download_dir: str = "data/downloads"
+
+    @field_validator("tg_api_id", "webhook_base_url", "webhook_secret", "tg_api_hash", "userbot_session", mode="before")
+    @classmethod
+    def _empty_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
 
     @property
     def owner_ids(self) -> list[int]:
