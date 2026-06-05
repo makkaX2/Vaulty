@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Business Saver Bot</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 60px auto; padding: 0 20px; line-height: 1.6; }
+    .stat { font-size: 1.4rem; font-weight: 700; }
+    code { background: #f2f2f2; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Business Saver Bot</h1>
+  <p>Заглушка лендинга. Замените этот файл своей страницей.</p>
+  <p>Живая статистика доступна на <code>/api/stats</code>.</p>
+  <p class="stat" id="stat">…</p>
+  <script>
+    fetch('/api/stats').then(r => r.json()).then(d => {
+      document.getElementById('stat').textContent =
+        `Сохранено: ${d.saved_total} · Медиа: ${d.media_total} · База: ${d.db_size_human}`;
+    }).catch(() => {});
+  </script>
+</body>
+</html>
