@@ -40,8 +40,13 @@ asyncio.run(main())
 
 - **Точка входа `bot/__main__.py`** выбирает режим по `USE_WEBHOOK`:
   - `false` — polling, **только основной бот** (суб-боты и веб недоступны).
-  - `true` — aiohttp-сервер: webhook основного бота, `TokenBasedRequestHandler` для суб-ботов,
-    и (если `WEB_ENABLED`) статика `web/` на `/` + `GET /api/stats`.
+  - `true` — aiohttp-сервер: webhook основного бота, `TokenBasedRequestHandler` для раздачи
+    апдейтов суб-ботов, и (если `WEB_ENABLED`) статика `web/` на `/` + `GET /api/stats`.
+- **Суб-боты — нативные Managed Bots (Bot API 9.6).** Юзер создаёт бота по deep-link
+  `t.me/newbot/{manager}/{suggested}`; приходит апдейт `managed_bot` (`ManagedBotUpdated`:
+  `user`+`bot_user`), токен берётся через `bot.get_managed_bot_token(user_id=bot_user.id)` и
+  бот сам ставит ему webhook (`handlers/subbots.py` + `services/subbot_manager.register_managed_bot`).
+  Требует у @BotFather **Bot Management Mode** на главном боте. `/addbot <token>` — ручной фолбэк.
 - **Захват контента** — весь смысл проекта в `bot/handlers/business.py` (4 апдейта:
   `business_connection`, `business_message`, `edited_business_message`,
   `deleted_business_messages`) → `bot/services/capture.py`.

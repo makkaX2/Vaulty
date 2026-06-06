@@ -61,6 +61,26 @@ async def restore_sub_bots(settings: Settings, sessionmaker: async_sessionmaker[
             await bot.session.close()
 
 
+async def register_managed_bot(
+    token: str,
+    bot_id: int,
+    username: str | None,
+    owner_id: int,
+    settings: Settings,
+    session: AsyncSession,
+) -> None:
+    await repo.add_sub_bot(session, bot_id=bot_id, token=token, username=username, owner_id=owner_id)
+    if not settings.use_webhook or not settings.webhook_base_url:
+        logger.warning("managed bot %s stored, webhook will be set when webhook mode is on", bot_id)
+        return
+    bot = Bot(token=token, default=_default_props())
+    try:
+        await _set_webhook(bot, settings)
+        logger.info("managed bot @%s (%s) webhook set", username, bot_id)
+    finally:
+        await bot.session.close()
+
+
 async def add_sub_bot(
     token: str,
     owner_id: int,

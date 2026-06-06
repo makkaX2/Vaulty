@@ -1,10 +1,17 @@
 from __future__ import annotations
 
-from aiogram import F, Router
+import logging
+import secrets
+
+from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject
-from aiogram.fsm.context import FSMContext
-from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    ManagedBotUpdated,
+    Message,
+)
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,11 +20,13 @@ from bot.db import repo
 from bot.services import subbot_manager
 from bot.utils.text import safe
 
+logger = logging.getLogger("bot.subbots")
 router = Router(name="subbots")
 
 
-class SubBotForm(StatesGroup):
-    waiting_token = State()
+def _suggested_username(manager: str) -> str:
+    base = (manager or "vaultly").lower().removesuffix("bot")[:12]
+    return f"{base}sub{secrets.token_hex(2)}bot"
 
 
 def _subbots_text(subs) -> str:
@@ -27,58 +36,65 @@ def _subbots_text(subs) -> str:
             state = "вкл" if sub.enabled else "выкл"
             lines.append(f"• @{safe(sub.username)} (id <code>{sub.bot_id}</code>) — {state}")
     else:
-        lines.append("Пока нет подключённых суб-ботов.")
-    lines += ["", "Удалить: <code>/delbot &lt;bot_id&gt;</code>"]
+        lines.append("Пока нет суб-ботов.")
+    lines += [
+        "",
+        "Нажмите «Создать» — Telegram откроет диалог создания бота под моим управлением. "
+        "Токен я получу сам, копировать ничего не нужно.",
+        "Удалить: <code>/delbot &lt;bot_id&gt;</code>",
+    ]
     return "\n".join(lines)
 
 
-def _subbots_kb() -> InlineKeyboardMarkup:
+def _subbots_kb(manager_username: str) -> InlineKeyboardMarkup:
+    suggested = _suggested_username(manager_username)
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="➕ Добавить суб-бота", callback_data="subbots:add"))
+    builder.row(
+        InlineKeyboardButton(
+            text="➕ Создать суб-бота",
+            url=f"https://t.me/newbot/{manager_username}/{suggested}",
+        )
+    )
     builder.row(InlineKeyboardButton(text="⬅️ Назад", callback_data="menu:main"))
     return builder.as_markup()
 
 
 @router.message(Command("subbots"))
-async def cmd_subbots(message: Message, session: AsyncSession) -> None:
+async def cmd_subbots(message: Message, bot: Bot, session: AsyncSession) -> None:
     subs = await repo.list_sub_bots(session, owner_id=message.from_user.id)
-    await message.answer(_subbots_text(subs), reply_markup=_subbots_kb())
+    me = await bot.me()
+    await message.answer(_subbots_text(subs), reply_markup=_subbots_kb(me.username))
 
 
 @router.callback_query(F.data == "subbots:open")
-async def cb_subbots_open(call: CallbackQuery, session: AsyncSession) -> None:
+async def cb_subbots_open(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
     subs = await repo.list_sub_bots(session, owner_id=call.from_user.id)
-    await call.message.edit_text(_subbots_text(subs), reply_markup=_subbots_kb())
+    me = await bot.me()
+    await call.message.edit_text(_subbots_text(subs), reply_markup=_subbots_kb(me.username))
     await call.answer()
 
 
-@router.callback_query(F.data == "subbots:add")
-async def cb_subbots_add(call: CallbackQuery, state: FSMContext) -> None:
-    settings = get_settings()
-    if not settings.use_webhook or not settings.webhook_base_url:
-        await call.answer("Суб-боты доступны только в webhook-режиме.", show_alert=True)
+@router.managed_bot()
+async def on_managed_bot(event: ManagedBotUpdated, bot: Bot, session: AsyncSession) -> None:
+    managed = event.bot_user
+    owner_id = event.user.id
+    try:
+        token = await bot.get_managed_bot_token(user_id=managed.id)
+    except Exception:
+        logger.exception("failed to get managed bot token for %s", managed.id)
         return
-    await state.set_state(SubBotForm.waiting_token)
-    await call.message.edit_text(
-        "Пришлите токен суб-бота от @BotFather.\nОтмена: /subbots"
-    )
-    await call.answer()
-
-
-@router.message(SubBotForm.waiting_token)
-async def receive_token(message: Message, session: AsyncSession, state: FSMContext) -> None:
-    await state.clear()
-    token = (message.text or "").strip()
-    if ":" not in token:
-        await message.answer("Это не похоже на токен. Отменено. Откройте /subbots и попробуйте снова.")
-        return
-    ok, text = await subbot_manager.add_sub_bot(
+    await subbot_manager.register_managed_bot(
         token=token,
-        owner_id=message.from_user.id,
+        bot_id=managed.id,
+        username=managed.username,
+        owner_id=owner_id,
         settings=get_settings(),
         session=session,
     )
-    await message.answer(text)
+    try:
+        await bot.send_message(owner_id, f"✅ Суб-бот @{safe(managed.username)} создан и подключён.")
+    except Exception:
+        logger.exception("failed to notify owner about managed bot")
 
 
 @router.message(Command("addbot"))
