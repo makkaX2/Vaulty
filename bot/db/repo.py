@@ -73,6 +73,13 @@ async def add_saved_item(session: AsyncSession, **kwargs) -> SavedItem:
     return item
 
 
+async def count_saved_for_owner(session: AsyncSession, owner_tg_id: int) -> int:
+    value = await session.scalar(
+        select(func.count()).select_from(SavedItem).where(SavedItem.owner_tg_id == owner_tg_id)
+    )
+    return int(value or 0)
+
+
 async def saved_item_exists(session: AsyncSession, owner_tg_id: int, file_unique_id: str) -> bool:
     result = await session.scalar(
         select(SavedItem.id).where(

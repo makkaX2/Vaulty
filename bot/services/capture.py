@@ -20,6 +20,13 @@ from bot.utils.text import safe
 
 logger = logging.getLogger("bot.capture")
 
+_PM_INTRO = (
+    "ℹ️ <b>Это ваш личный архив.</b>\n"
+    "Сюда я складываю копии сообщений и медиа из ваших чатов — потому что в настройках "
+    "выбрано сохранять в эту личку. 📥 — пришло вам, 📤 — отправили вы.\n"
+    "Сменить место хранения или что сохранять: /start"
+)
+
 _EXTENSIONS = {
     "photo": "jpg",
     "video": "mp4",
@@ -42,19 +49,29 @@ def _sender_name(message: Message) -> str:
     return message.from_user.full_name if message.from_user else ""
 
 
+def _quote(text_value: str) -> str:
+    tag = "blockquote expandable" if len(text_value) > 300 else "blockquote"
+    return f"<{tag}>{safe(text_value)}</blockquote>"
+
+
 def _build_caption(message: Message, content_type: str, direction: str, view_once: bool) -> str:
     sender = message.from_user
-    who = safe(sender.full_name) if sender else "—"
-    username = f" @{safe(sender.username)}" if sender and sender.username else ""
-    sender_id = sender.id if sender else "—"
-    label = safe(CONTENT_TYPE_LABELS.get(content_type, content_type))
-    tags = ["📥 входящее" if direction == "incoming" else "📤 исходящее", label]
-    if view_once:
-        tags.append("🔥 одноразовое")
-    header = " · ".join(tags)
+    if sender:
+        name = f'<a href="tg://user?id={sender.id}">{safe(sender.full_name)}</a>'
+    else:
+        name = "—"
+    arrow = "📥" if direction == "incoming" else "📤"
+    fire = " 🔥" if view_once else ""
     body_text = message.text or message.caption or ""
-    body = f"\n\n{safe(body_text)}" if body_text else ""
-    return f"{header}\n👤 {who}{username} (id <code>{sender_id}</code>){body}"[:1024]
+
+    if content_type == "text":
+        header = f"{arrow} {name}{fire}"
+    else:
+        header = f"{arrow} {name} · {safe(CONTENT_TYPE_LABELS.get(content_type, content_type))}{fire}"
+
+    if body_text:
+        return f"{header}\n{_quote(body_text)}"[:1024]
+    return header[:1024]
 
 
 async def _reupload_media(
@@ -165,6 +182,12 @@ async def capture_business_message(
         return
     archive_chat_id = _resolve_archive(settings, user_chat_id)
 
+    if archive_chat_id == user_chat_id and await repo.count_saved_for_owner(session, owner_tg_id) == 0:
+        try:
+            await bot.send_message(user_chat_id, _PM_INTRO)
+        except Exception:
+            logger.exception("failed to send intro")
+
     await _save_one(
         bot, session, settings, message, owner_tg_id, direction, archive_chat_id, is_edited=is_edited
     )
@@ -202,17 +225,26 @@ async def handle_deleted(
     if not settings.notify_on_delete or notify_chat_id is None:
         return
 
-    total = len(message_ids)
-    found = len(items)
-    text = f"🗑 Удалено сообщений: {total}. Сохранённых копий: {found}."
-    await bot.send_message(notify_chat_id, text)
-    for item in items:
-        if item.archive_chat_id and item.archive_msg_id:
-            try:
-                await bot.copy_message(
-                    chat_id=notify_chat_id,
-                    from_chat_id=item.archive_chat_id,
-                    message_id=item.archive_msg_id,
-                )
-            except Exception:
-                logger.exception("failed to resend archived item %s", item.id)
+    text_items = [i for i in items if i.content_type == "text" and i.text]
+    media_items = [i for i in items if i.content_type != "text" and i.archive_chat_id and i.archive_msg_id]
+
+    parts = [f"🗑 <b>Собеседник удалил сообщений: {len(message_ids)}</b>"]
+    if text_items:
+        parts.append("\nУдалённый текст:")
+        parts.extend(_quote(i.text) for i in text_items[:10])
+    if media_items:
+        parts.append(f"\n📎 Сохранённые медиа ниже: {len(media_items)}")
+    if not text_items and not media_items:
+        parts.append("\nСохранённых копий не нашлось.")
+
+    await bot.send_message(notify_chat_id, "\n".join(parts)[:4096])
+
+    for item in media_items:
+        try:
+            await bot.copy_message(
+                chat_id=notify_chat_id,
+                from_chat_id=item.archive_chat_id,
+                message_id=item.archive_msg_id,
+            )
+        except Exception:
+            logger.exception("failed to resend archived item %s", item.id)
