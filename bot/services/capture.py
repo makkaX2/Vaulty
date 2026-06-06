@@ -22,9 +22,10 @@ logger = logging.getLogger("bot.capture")
 
 _PM_INTRO = (
     "ℹ️ <b>Это ваш личный архив.</b>\n"
-    "Сюда я складываю копии сообщений и медиа из ваших чатов — потому что в настройках "
-    "выбрано сохранять в эту личку. 📥 — пришло вам, 📤 — отправили вы.\n"
-    "Сменить место хранения или что сохранять: /start"
+    "Медиа из ваших чатов я тихо сохраняю сюда, а текст держу в базе — ищите через /search.\n"
+    "Если собеседник удалит сообщение или пришлёт одноразовое — пришлю копию сюда.\n"
+    "Чтобы не засорять личку, можно хранить всё в отдельном канале: /setchannel\n"
+    "Настройки: /start"
 )
 
 _EXTENSIONS = {
@@ -87,25 +88,26 @@ async def _reupload_media(
     ext = _EXTENSIONS.get(content_type, "bin")
     data = BufferedInputFile(buffer.read(), filename=f"{content_type}.{ext}")
 
+    quiet = {"disable_notification": True}
     if content_type == "photo":
-        return await bot.send_photo(archive_chat_id, data, caption=caption)
+        return await bot.send_photo(archive_chat_id, data, caption=caption, **quiet)
     if content_type == "video":
-        return await bot.send_video(archive_chat_id, data, caption=caption)
+        return await bot.send_video(archive_chat_id, data, caption=caption, **quiet)
     if content_type == "video_note":
-        sent = await bot.send_video_note(archive_chat_id, data)
-        await bot.send_message(archive_chat_id, caption)
+        sent = await bot.send_video_note(archive_chat_id, data, **quiet)
+        await bot.send_message(archive_chat_id, caption, **quiet)
         return sent
     if content_type == "voice":
-        return await bot.send_voice(archive_chat_id, data, caption=caption)
+        return await bot.send_voice(archive_chat_id, data, caption=caption, **quiet)
     if content_type == "audio":
-        return await bot.send_audio(archive_chat_id, data, caption=caption)
+        return await bot.send_audio(archive_chat_id, data, caption=caption, **quiet)
     if content_type == "animation":
-        return await bot.send_animation(archive_chat_id, data, caption=caption)
+        return await bot.send_animation(archive_chat_id, data, caption=caption, **quiet)
     if content_type == "sticker":
-        sent = await bot.send_sticker(archive_chat_id, data)
-        await bot.send_message(archive_chat_id, caption)
+        sent = await bot.send_sticker(archive_chat_id, data, **quiet)
+        await bot.send_message(archive_chat_id, caption, **quiet)
         return sent
-    return await bot.send_document(archive_chat_id, data, caption=caption)
+    return await bot.send_document(archive_chat_id, data, caption=caption, **quiet)
 
 
 async def _save_one(
@@ -135,18 +137,14 @@ async def _save_one(
         return
 
     archive_msg_id: int | None = None
-    try:
-        caption = _build_caption(message, content_type, direction, view_once)
-        if content_type == "text":
-            sent = await bot.send_message(archive_chat_id, caption)
-        elif file_id is not None:
+    if content_type != "text" and file_id is not None:
+        try:
+            caption = _build_caption(message, content_type, direction, view_once)
             sent = await _reupload_media(bot, archive_chat_id, content_type, file_id, caption)
-        else:
-            sent = await bot.send_message(archive_chat_id, caption)
-        if sent is not None:
-            archive_msg_id = sent.message_id
-    except Exception:
-        logger.exception("failed to archive message %s", message.message_id)
+            if sent is not None:
+                archive_msg_id = sent.message_id
+        except Exception:
+            logger.exception("failed to archive media %s", message.message_id)
 
     await repo.add_saved_item(
         session,
@@ -213,6 +211,7 @@ async def handle_deleted(
     source_chat_id: int,
     message_ids: list[int],
     notify_chat_id: int | None,
+    peer_name: str | None = None,
 ) -> None:
     settings = await repo.get_or_create_settings(session, owner_tg_id)
     if not settings.capture_deleted:
@@ -228,7 +227,8 @@ async def handle_deleted(
     text_items = [i for i in items if i.content_type == "text" and i.text]
     media_items = [i for i in items if i.content_type != "text" and i.archive_chat_id and i.archive_msg_id]
 
-    parts = [f"🗑 <b>Собеседник удалил сообщений: {len(message_ids)}</b>"]
+    where = f" в чате с <b>{safe(peer_name)}</b>" if peer_name else ""
+    parts = [f"🗑 Удалено сообщений: <b>{len(message_ids)}</b>{where}"]
     if text_items:
         parts.append("\nУдалённый текст:")
         parts.extend(_quote(i.text) for i in text_items[:10])

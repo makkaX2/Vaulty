@@ -87,6 +87,7 @@ async def on_deleted_business_messages(
     conn = await repo.get_business_connection(session, event.business_connection_id)
     if conn is None:
         return
+    peer_name = event.chat.full_name or event.chat.title or None
     await capture.handle_deleted(
         bot=bot,
         session=session,
@@ -94,4 +95,5 @@ async def on_deleted_business_messages(
         source_chat_id=event.chat.id,
         message_ids=list(event.message_ids),
         notify_chat_id=conn.user_chat_id,
+        peer_name=peer_name,
     )
