@@ -2,24 +2,274 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Business Saver Bot</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 60px auto; padding: 0 20px; line-height: 1.6; }
-    .stat { font-size: 1.4rem; font-weight: 700; }
-    code { background: #f2f2f2; padding: 2px 6px; border-radius: 4px; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0b0f" />
+  <title>Vaultly — приватное хранилище ваших медиа в Telegram</title>
+  <meta name="description" content="Vaultly сохраняет медиа из ваших личных чатов, перехватывает одноразовые фото и видео, восстанавливает удалённые сообщения. На официальном Telegram Business API. Ваши данные остаются вашими." />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Vaultly — приватное хранилище ваших медиа" />
+  <meta property="og:description" content="Сохранение медиа, перехват одноразовых, восстановление удалённых. На официальном Telegram Business API." />
+  <meta property="og:locale" content="ru_RU" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <h1>Business Saver Bot</h1>
-  <p>Заглушка лендинга. Замените этот файл своей страницей.</p>
-  <p>Живая статистика доступна на <code>/api/stats</code>.</p>
-  <p class="stat" id="stat">…</p>
-  <script>
-    fetch('/api/stats').then(r => r.json()).then(d => {
-      document.getElementById('stat').textContent =
-        `Сохранено: ${d.saved_total} · Медиа: ${d.media_total} · База: ${d.db_size_human}`;
-    }).catch(() => {});
-  </script>
+  <div class="grain" aria-hidden="true"></div>
+
+  <a class="skip-link" href="#features">Перейти к содержимому</a>
+
+  <header class="site-header" id="top">
+    <nav class="nav container" aria-label="Основная навигация">
+      <a class="brand" href="#top" aria-label="Vaultly — на главную">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="6" width="26" height="20" rx="4" stroke="currentColor" stroke-width="2"/>
+            <circle cx="16" cy="16" r="4.5" stroke="currentColor" stroke-width="2"/>
+            <path d="M16 11.5V8.5M16 23.5v-3M20.5 16h3M8.5 16h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Vaultly</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#features">Возможности</a></li>
+        <li><a href="#stats">Статистика</a></li>
+        <li><a href="#privacy">Приватность</a></li>
+        <li><a href="#craft">Подход</a></li>
+      </ul>
+      <a class="btn btn-sm" href="https://t.me/vaultlyrobot" target="_blank" rel="noopener">Открыть в Telegram</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="aurora" aria-hidden="true">
+        <span class="aurora-a"></span>
+        <span class="aurora-b"></span>
+        <span class="aurora-c"></span>
+      </div>
+      <div class="hero-grid" aria-hidden="true"></div>
+
+      <div class="container hero-inner">
+        <p class="eyebrow reveal" data-reveal>
+          <span class="dot"></span> На официальном Telegram Business API
+        </p>
+        <h1 class="hero-title reveal" data-reveal id="hero-title">
+          Ваш личный <span class="accent">сейф</span><br />внутри Telegram
+        </h1>
+        <p class="hero-lead reveal" data-reveal>
+          Vaultly бесшумно сохраняет медиа из ваших чатов, перехватывает одноразовые фото и видео
+          и возвращает удалённое. Архив остаётся в вашем Telegram — и принадлежит только вам.
+        </p>
+        <div class="hero-cta reveal" data-reveal>
+          <a class="btn btn-primary" href="https://t.me/vaultlyrobot" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.94 4.3 18.7 19.6c-.24 1.08-.88 1.35-1.78.84l-4.92-3.63-2.37 2.28c-.26.26-.48.48-.98.48l.35-4.98 9.06-8.19c.4-.35-.09-.55-.61-.2L6.26 13.1l-4.83-1.51c-1.05-.33-1.07-1.05.22-1.55l18.9-7.3c.88-.32 1.65.2 1.39 1.56Z"/></svg>
+            Открыть в Telegram
+          </a>
+          <a class="btn btn-ghost" href="#features">Как это работает</a>
+        </div>
+        <p class="hero-note reveal" data-reveal>Без сторонних серверов хранения · Данные изолированы по пользователю</p>
+      </div>
+    </section>
+
+    <section class="section features" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <header class="section-head reveal" data-reveal>
+          <span class="kicker">Возможности</span>
+          <h2 id="features-title">Четыре функции, продуманные до мелочей</h2>
+          <p class="section-sub">
+            Никаких случайных решений. Каждая возможность работает через официальный
+            Telegram Business API и встроена так, чтобы вы о ней не думали.
+          </p>
+        </header>
+
+        <div class="cards">
+          <article class="card reveal" data-reveal>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </div>
+            <h3>Сохранение медиа из чатов</h3>
+            <p>Фото, видео, голосовые и файлы из ваших личных переписок аккуратно складываются в архив. Ничего не теряется и не дублируется.</p>
+          </article>
+
+          <article class="card reveal" data-reveal>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg>
+            </div>
+            <h3>Перехват одноразовых</h3>
+            <p>View-once фото и видео исчезают за секунды. Vaultly успевает сохранить их в ваш архив до того, как они растворятся.</p>
+          </article>
+
+          <article class="card reveal" data-reveal>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            </div>
+            <h3>Восстановление удалённого</h3>
+            <p>Удалённое сообщение больше не значит «пропало навсегда». То, что попало в архив, остаётся доступным вам.</p>
+          </article>
+
+          <article class="card reveal" data-reveal>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <h3>Поиск по архиву</h3>
+            <p>Весь сохранённый контент под рукой и упорядочен. Найти нужное — вопрос пары секунд, а не часов прокрутки.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section stats" id="stats" aria-labelledby="stats-title">
+      <div class="container">
+        <header class="section-head reveal" data-reveal>
+          <span class="kicker">Живая статистика</span>
+          <h2 id="stats-title">Цифры обновляются в реальном времени</h2>
+          <p class="section-sub">
+            Только агрегаты. Ни одного ID, имени или сообщения — полностью анонимно.
+          </p>
+        </header>
+
+        <div class="stat-grid" id="stat-grid">
+          <div class="stat-card reveal" data-reveal>
+            <span class="stat-label">Пользователей</span>
+            <span class="stat-value" data-stat="users_total" data-format="int">—</span>
+          </div>
+          <div class="stat-card reveal" data-reveal>
+            <span class="stat-label">Сохранено</span>
+            <span class="stat-value" data-stat="saved_total" data-format="int">—</span>
+          </div>
+          <div class="stat-card reveal" data-reveal>
+            <span class="stat-label">Медиа</span>
+            <span class="stat-value" data-stat="media_total" data-format="int">—</span>
+          </div>
+          <div class="stat-card reveal" data-reveal>
+            <span class="stat-label">Объём архива</span>
+            <span class="stat-value" data-stat="db_size_human" data-format="text">—</span>
+          </div>
+        </div>
+        <p class="stat-foot" id="stat-status" aria-live="polite">Подключаемся к данным…</p>
+      </div>
+    </section>
+
+    <section class="section privacy" id="privacy" aria-labelledby="privacy-title">
+      <div class="container privacy-inner">
+        <header class="section-head section-head--left reveal" data-reveal>
+          <span class="kicker">Приватность</span>
+          <h2 id="privacy-title">Ваши данные не покидают ваш Telegram</h2>
+          <p class="section-sub">
+            Приватность здесь — не лозунг, а архитектурное решение. Вот что это значит на практике.
+          </p>
+        </header>
+
+        <ul class="privacy-list">
+          <li class="privacy-item reveal" data-reveal>
+            <span class="check" aria-hidden="true"></span>
+            <div>
+              <h3>Медиа — в вашем архиве, не на наших серверах</h3>
+              <p>Мы не храним ваши медиа на своих серверах — они лежат в вашем личном Telegram-архиве. У нас только зашифрованные указатели и метаданные.</p>
+            </div>
+          </li>
+          <li class="privacy-item reveal" data-reveal>
+            <span class="check" aria-hidden="true"></span>
+            <div>
+              <h3>Официальный Telegram Business API</h3>
+              <p>Построено на официальном Telegram Business API — без серых схем, неофициальных клиентов и обходных путей.</p>
+            </div>
+          </li>
+          <li class="privacy-item reveal" data-reveal>
+            <span class="check" aria-hidden="true"></span>
+            <div>
+              <h3>Изоляция по пользователю</h3>
+              <p>Данные каждого пользователя изолированы и принадлежат только ему. Чужой архив недоступен по построению системы.</p>
+            </div>
+          </li>
+        </ul>
+
+        <p class="privacy-honest reveal" data-reveal>
+          Честно о границах: Vaultly обрабатывает контент в момент захвата, поэтому мы не обещаем
+          сквозного шифрования переписки. Наша задача — защитить ваш архив от утечки на стороне сервера,
+          а не переписку как таковую.
+        </p>
+      </div>
+    </section>
+
+    <section class="section closed" id="closed" aria-labelledby="closed-title">
+      <div class="container closed-inner">
+        <div class="closed-text reveal" data-reveal>
+          <span class="kicker">Почему не open-source</span>
+          <h2 id="closed-title">Закрытый код — осознанный выбор</h2>
+          <p>
+            Открытый репозиторий механики перехвата и восстановления — это карта уязвимостей
+            для тех, кто захочет ей злоупотребить. Мы держим код закрытым, чтобы поверхность
+            для злоупотреблений была меньше, а планка качества — выше.
+          </p>
+          <p class="muted">
+            Это не делает систему неуязвимой — неуязвимых систем не бывает. Это сознательное
+            сокращение рисков в пользу тех, кто доверил нам свой архив.
+          </p>
+        </div>
+        <div class="closed-visual reveal" data-reveal aria-hidden="true">
+          <div class="vault-disc">
+            <span class="vault-ring"></span>
+            <span class="vault-ring vault-ring--2"></span>
+            <span class="vault-core"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section craft" id="craft" aria-labelledby="craft-title">
+      <div class="container craft-inner">
+        <header class="section-head section-head--left reveal" data-reveal>
+          <span class="kicker">Подход</span>
+          <h2 id="craft-title">Сделано тем, кто не идёт на компромиссы</h2>
+        </header>
+        <div class="craft-cols">
+          <p class="craft-lead reveal" data-reveal>
+            За Vaultly стоит инженерная одержимость деталями. Архитектура, которую не стыдно показать:
+            предсказуемая, выверенная, без костылей и «временных решений», которые остаются навсегда.
+          </p>
+          <ul class="craft-points">
+            <li class="reveal" data-reveal><span class="num">01</span> Здесь нет случайных решений — каждое продумано и обосновано.</li>
+            <li class="reveal" data-reveal><span class="num">02</span> Надёжность важнее громких обещаний: работает тихо и стабильно.</li>
+            <li class="reveal" data-reveal><span class="num">03</span> Качество измеряется деталями, которые вы никогда не заметите — потому что всё просто работает.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta-final" aria-labelledby="cta-title">
+      <div class="container cta-box reveal" data-reveal>
+        <div class="aurora aurora--soft" aria-hidden="true"><span class="aurora-a"></span><span class="aurora-b"></span></div>
+        <h2 id="cta-title">Откройте свой сейф</h2>
+        <p>Запустите бота в Telegram — и архив начнёт собираться сам.</p>
+        <a class="btn btn-primary btn-lg" href="https://t.me/vaultlyrobot" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M21.94 4.3 18.7 19.6c-.24 1.08-.88 1.35-1.78.84l-4.92-3.63-2.37 2.28c-.26.26-.48.48-.98.48l.35-4.98 9.06-8.19c.4-.35-.09-.55-.61-.2L6.26 13.1l-4.83-1.51c-1.05-.33-1.07-1.05.22-1.55l18.9-7.3c.88-.32 1.65.2 1.39 1.56Z"/></svg>
+          Открыть @vaultlyrobot
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">Vaultly</span>
+        <p>Приватное хранилище ваших медиа внутри Telegram.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Навигация в подвале">
+        <a href="#features">Возможности</a>
+        <a href="#stats">Статистика</a>
+        <a href="#privacy">Приватность</a>
+        <a href="https://t.me/vaultlyrobot" target="_blank" rel="noopener">Telegram</a>
+      </nav>
+      <p class="footer-copy">© <span id="year">2026</span> Vaultly</p>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
 </body>
 </html>

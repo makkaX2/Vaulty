@@ -52,6 +52,8 @@ async def _stats_endpoint(request: web.Request) -> web.Response:
         data = await stats_service.global_stats(session)
     return web.json_response(
         {
+            "users_total": data["users"],
+            "connections_total": data["connections"],
             "saved_total": data["total"],
             "media_total": data["media"],
             "deleted_total": data["deleted"],
@@ -82,7 +84,8 @@ async def _run_webhook(bot: Bot, dp: Dispatcher) -> None:
     ).register(app, path=settings.main_webhook_path)
     subbot_manager.register_subbot_handler(dp, app)
     setup_application(app, dp, bot=bot)
-    _setup_web_extras(app)
+    if settings.web_enabled:
+        _setup_web_extras(app)
 
     runner = web.AppRunner(app)
     await runner.setup()

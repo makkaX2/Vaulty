@@ -73,6 +73,16 @@ async def add_saved_item(session: AsyncSession, **kwargs) -> SavedItem:
     return item
 
 
+async def count_users(session: AsyncSession) -> int:
+    value = await session.scalar(select(func.count()).select_from(User))
+    return int(value or 0)
+
+
+async def count_connections(session: AsyncSession) -> int:
+    value = await session.scalar(select(func.count()).select_from(BusinessConn))
+    return int(value or 0)
+
+
 async def count_saved_for_owner(session: AsyncSession, owner_tg_id: int) -> int:
     value = await session.scalar(
         select(func.count()).select_from(SavedItem).where(SavedItem.owner_tg_id == owner_tg_id)

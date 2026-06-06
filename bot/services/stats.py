@@ -48,5 +48,7 @@ async def owner_stats(session: AsyncSession, owner_tg_id: int) -> dict:
 
 async def global_stats(session: AsyncSession) -> dict:
     data = await repo.stats_global(session)
+    data["users"] = await repo.count_users(session)
+    data["connections"] = await repo.count_connections(session)
     data["db_size"] = await db_size_bytes(session)
     return data

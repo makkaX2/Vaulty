@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+aiosqlite:///data/bot.db"
 
+    web_enabled: bool = True
     web_static_dir: str = "web"
 
     use_webhook: bool = False
