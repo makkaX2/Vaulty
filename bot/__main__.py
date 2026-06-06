@@ -66,12 +66,18 @@ async def _stats_endpoint(request: web.Request) -> web.Response:
 def _setup_web_extras(app: web.Application) -> None:
     app.router.add_get("/api/stats", _stats_endpoint)
     static_dir = get_settings().web_static_dir
-    if static_dir and os.path.isdir(static_dir):
-        index = os.path.join(static_dir, "index.html")
-        if os.path.isfile(index):
-            app.router.add_get("/", lambda _req: web.FileResponse(index))
-        app.router.add_static("/", static_dir, show_index=False)
-        logger.info("serving static site from %s", static_dir)
+    if not static_dir or not os.path.isdir(static_dir):
+        logger.warning("web static dir not found: %s", static_dir)
+        return
+    index = os.path.join(static_dir, "index.html")
+
+    if os.path.isfile(index):
+        async def _index(_request: web.Request) -> web.StreamResponse:
+            return web.FileResponse(index)
+
+        app.router.add_get("/", _index)
+    app.router.add_static("/", static_dir, show_index=False)
+    logger.info("serving static site from %s", os.path.abspath(static_dir))
 
 
 async def _run_webhook(bot: Bot, dp: Dispatcher) -> None:
