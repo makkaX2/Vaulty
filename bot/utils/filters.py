@@ -45,15 +45,5 @@ def extract_file_ref(message: Message, content_type: str) -> tuple[str | None, s
     return getattr(obj, "file_id", None), getattr(obj, "file_unique_id", None)
 
 
-def is_view_once(message: Message) -> bool:
-    for attr in ("photo", "video", "video_note", "voice"):
-        obj = getattr(message, attr, None)
-        if attr == "photo":
-            continue
-        if obj is not None and getattr(obj, "ttl_seconds", None):
-            return True
-    return False
-
-
 def filter_allows(filters: dict, content_type: str) -> bool:
     return bool(filters.get(content_type, True))

@@ -10,7 +10,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY bot ./bot
-COPY web ./web
 
 RUN useradd --create-home --uid 1000 appuser \
     && mkdir -p /app/data \

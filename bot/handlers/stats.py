@@ -5,7 +5,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.services import stats as stats_service
+from bot.db import repo
 from bot.utils.filters import CONTENT_TYPE_LABELS
 
 router = Router(name="stats")
@@ -13,7 +13,7 @@ router = Router(name="stats")
 
 @router.message(Command("stats"))
 async def cmd_stats(message: Message, session: AsyncSession) -> None:
-    data = await stats_service.owner_stats(session, message.from_user.id)
+    data = await repo.stats_for_owner(session, message.from_user.id)
     lines = [
         "<b>📊 Ваша статистика</b>",
         f"Сохранено всего: <b>{data['total']}</b>",

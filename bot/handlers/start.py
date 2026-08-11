@@ -13,7 +13,7 @@ from bot.utils.text import safe
 router = Router(name="start")
 
 HELP_TEXT = (
-    "<b>Business Saver Bot</b>\n\n"
+    "<b>Vaulty</b>\n\n"
     "Сохраняю контент из личных чатов подключённого бизнес-аккаунта: медиа, "
     "одноразовые фото/видео, правки и удалённые сообщения. Копии — в ваш архив.\n\n"
     "<b>Как подключить:</b>\n"
@@ -47,8 +47,7 @@ async def cmd_status(message: Message, session: AsyncSession) -> None:
         state = "включено" if conn.is_enabled else "выключено"
         can_read = bool((conn.rights or {}).get("can_read_messages"))
         lines.append(
-            f"• <code>{safe(conn.connection_id)}</code> — {state}, "
-            f"чтение: {'да' if can_read else 'нет'}"
+            f"• <code>{safe(conn.connection_id)}</code> — {state}, чтение: {'да' if can_read else 'нет'}"
         )
     await message.answer("\n".join(lines))
 

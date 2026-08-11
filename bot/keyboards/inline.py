@@ -11,7 +11,6 @@ TOGGLE_FIELDS = {
     "save_media": "Сохранять медиа",
     "capture_edited": "Ловить правки",
     "capture_deleted": "Ловить удаления",
-    "download_view_once": "Скачивать одноразовые",
     "notify_on_delete": "Уведомлять об удалении",
 }
 
@@ -33,9 +32,7 @@ def main_menu(settings: BotSettings) -> InlineKeyboardMarkup:
     dest_label = {"channel": "Канал-архив", "pm": "В личку боту"}.get(
         settings.destination, settings.destination
     )
-    builder.row(
-        InlineKeyboardButton(text=f"📦 Куда: {dest_label}", callback_data="dest:cycle")
-    )
+    builder.row(InlineKeyboardButton(text=f"📦 Куда: {dest_label}", callback_data="dest:cycle"))
     builder.row(
         InlineKeyboardButton(text="🎛 Фильтры типов", callback_data="filters:open"),
         InlineKeyboardButton(text="🔗 Подключения", callback_data="conns:open"),
@@ -61,14 +58,11 @@ def ob_save_kb(settings: BotSettings) -> InlineKeyboardMarkup:
         "save_messages": "Текст",
         "capture_edited": "Правки",
         "capture_deleted": "Удаления",
-        "download_view_once": "Одноразовые",
     }
     builder = InlineKeyboardBuilder()
     for field, label in fields.items():
         value = getattr(settings, field)
-        builder.row(
-            InlineKeyboardButton(text=f"{_mark(value)} {label}", callback_data=f"ob:toggle:{field}")
-        )
+        builder.row(InlineKeyboardButton(text=f"{_mark(value)} {label}", callback_data=f"ob:toggle:{field}"))
     builder.row(
         InlineKeyboardButton(text="⬅️ Назад", callback_data="ob:back:consent"),
         InlineKeyboardButton(text="Далее ▶️", callback_data="ob:to_dest"),

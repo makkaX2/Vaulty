@@ -1,7 +1,6 @@
-aiogram>=3.18,<4
-SQLAlchemy[asyncio]>=2.0,<3
-asyncpg>=0.29
-aiosqlite>=0.20
-pydantic-settings>=2.4
-aiohttp>=3.10
-telethon>=1.36
+aiogram>=3.30.0,<4
+SQLAlchemy[asyncio]>=2.0.51,<3
+asyncpg>=0.31.0,<1
+aiosqlite>=0.22.1,<1
+pydantic-settings>=2.15.0,<3
+aiohttp>=3.14.3,<4

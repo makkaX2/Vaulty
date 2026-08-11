@@ -24,8 +24,12 @@ logger = logging.getLogger("bot.subbots")
 router = Router(name="subbots")
 
 
+def _is_manager_bot(bot: Bot) -> bool:
+    return secrets.compare_digest(bot.token, get_settings().bot_token_value)
+
+
 def _suggested_username(manager: str) -> str:
-    base = (manager or "vaultly").lower().removesuffix("bot")[:12]
+    base = (manager or "vaulty").lower().removesuffix("bot")[:12]
     return f"{base}sub{secrets.token_hex(2)}bot"
 
 
@@ -61,6 +65,9 @@ def _subbots_kb(manager_username: str) -> InlineKeyboardMarkup:
 
 @router.message(Command("subbots"))
 async def cmd_subbots(message: Message, bot: Bot, session: AsyncSession) -> None:
+    if not _is_manager_bot(bot):
+        await message.answer("Управление суб-ботами доступно только в основном боте Vaulty.")
+        return
     subs = await repo.list_sub_bots(session, owner_id=message.from_user.id)
     me = await bot.me()
     await message.answer(_subbots_text(subs), reply_markup=_subbots_kb(me.username))
@@ -68,6 +75,9 @@ async def cmd_subbots(message: Message, bot: Bot, session: AsyncSession) -> None
 
 @router.callback_query(F.data == "subbots:open")
 async def cb_subbots_open(call: CallbackQuery, bot: Bot, session: AsyncSession) -> None:
+    if not _is_manager_bot(bot):
+        await call.answer("Откройте основной бот Vaulty", show_alert=True)
+        return
     subs = await repo.list_sub_bots(session, owner_id=call.from_user.id)
     me = await bot.me()
     await call.message.edit_text(_subbots_text(subs), reply_markup=_subbots_kb(me.username))
@@ -97,26 +107,21 @@ async def on_managed_bot(event: ManagedBotUpdated, bot: Bot, session: AsyncSessi
         logger.exception("failed to notify owner about managed bot")
 
 
-@router.message(Command("addbot"))
-async def cmd_addbot(message: Message, command: CommandObject, session: AsyncSession) -> None:
-    token = (command.args or "").strip()
-    if not token:
-        await message.answer("Укажите токен: <code>/addbot &lt;token&gt;</code>")
-        return
-    ok, text = await subbot_manager.add_sub_bot(
-        token=token,
-        owner_id=message.from_user.id,
-        settings=get_settings(),
-        session=session,
-    )
-    await message.answer(text)
-
-
 @router.message(Command("delbot"))
-async def cmd_delbot(message: Message, command: CommandObject, session: AsyncSession) -> None:
+async def cmd_delbot(
+    message: Message,
+    command: CommandObject,
+    bot: Bot,
+    session: AsyncSession,
+) -> None:
+    if not _is_manager_bot(bot):
+        await message.answer("Управление суб-ботами доступно только в основном боте Vaulty.")
+        return
     raw = (command.args or "").strip()
     if not raw.isdigit():
         await message.answer("Укажите id бота: <code>/delbot &lt;bot_id&gt;</code>")
         return
-    ok, text = await subbot_manager.remove_sub_bot(int(raw), session)
+    ok, text = await subbot_manager.remove_sub_bot(
+        int(raw), owner_id=message.from_user.id, manager_bot=bot, session=session
+    )
     await message.answer(text)

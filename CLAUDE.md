@@ -1,88 +1,62 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Руководство для работы с репозиторием **Vaulty**.
 
-## Что это
+## Назначение
 
-Публичный мультиарендный Telegram **Business**-бот (Vaultly, `@vaultlyrobot`): сохраняет
-медиа/сообщения из личных чатов подключённого аккаунта, ловит view-once и удаления. Ядро —
-официальный Bot API через Business connection (без userbot), `aiogram` 3.x.
+Vaulty — публичный мультиарендный Telegram Business-бот на `aiogram` 3.x. Он сохраняет сообщения и
+медиа из личных чатов подключённого аккаунта, обрабатывает правки и удаления и пересылает медиа в
+личный Telegram-архив пользователя. Используется официальный Bot API; userbot-компонентов нет.
 
-## Команды
+## Локальный запуск
 
 ```bash
-# Локальная разработка
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env            # заполнить BOT_TOKEN; для локалки можно DATABASE_URL=sqlite+aiosqlite:///data/bot.db
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+cp .env.example .env
 .venv/bin/python -m bot
-
-# Docker (БД внешняя, задаётся через DATABASE_URL)
-docker compose up --build
 ```
 
-Автотестов нет. Проверка — разовыми smoke-скриптами против SQLite, например:
+Минимальная переменная — `BOT_TOKEN`. По умолчанию используется
+`sqlite+aiosqlite:///data/bot.db` и polling.
+
+Проверки:
 
 ```bash
-BOT_TOKEN=dummy OWNER_IDS=1 .venv/bin/python -c "
-import asyncio
-from bot.db.base import setup_engine, init_db, get_sessionmaker
-from bot.db import repo
-async def main():
-    setup_engine('sqlite+aiosqlite:///data/t.db'); await init_db()
-    async with get_sessionmaker()() as s:
-        ...  # вызвать функции repo/capture и проверить результат
-asyncio.run(main())
-"
+.venv/bin/python -m ruff check .
+.venv/bin/python -m pytest -q
 ```
 
-## Архитектура (большая картина)
+## Архитектура
 
-- **Точка входа `bot/__main__.py`** выбирает режим по `USE_WEBHOOK`:
-  - `false` — polling, **только основной бот** (суб-боты и веб недоступны).
-  - `true` — aiohttp-сервер: webhook основного бота, `TokenBasedRequestHandler` для раздачи
-    апдейтов суб-ботов, и (если `WEB_ENABLED`) статика `web/` на `/` + `GET /api/stats`.
-- **Суб-боты — нативные Managed Bots (Bot API 9.6).** Юзер создаёт бота по deep-link
-  `t.me/newbot/{manager}/{suggested}`; приходит апдейт `managed_bot` (`ManagedBotUpdated`:
-  `user`+`bot_user`), токен берётся через `bot.get_managed_bot_token(user_id=bot_user.id)` и
-  бот сам ставит ему webhook (`handlers/subbots.py` + `services/subbot_manager.register_managed_bot`).
-  Требует у @BotFather **Bot Management Mode** на главном боте. `/addbot <token>` — ручной фолбэк.
-- **Захват контента** — весь смысл проекта в `bot/handlers/business.py` (4 апдейта:
-  `business_connection`, `business_message`, `edited_business_message`,
-  `deleted_business_messages`) → `bot/services/capture.py`.
-- **Модель хранения (важно):** медиа НЕ хранится на сервере. Байты качаются в память и
-  перезаливаются в **архив пользователя** (его личка с ботом или его канал). В БД — только
-  указатели/метаданные (`SavedItem`). Текст в архив НЕ пересылается — лежит только в БД
-  (ищется через `/search`, восстанавливается при удалении). Дедуп медиа по `file_unique_id`.
-- **View-once** ловится двумя путями: немедленным скачиванием при получении и через
-  `reply_to_message` (ответ на одноразовое содержит медиа).
-- **Мультиаренда:** настройки и архив per-user, ключ — `tg_id` владельца подключения
-  (`BotSettings.owner_tg_id`). `OWNER_IDS` — только служебные/админские команды, не ограничение.
-  `BusinessConn` связывает `business_connection_id` → владелец и `user_chat_id`.
-- **Слои:** `handlers/` (роутеры, собираются в `handlers/__init__.build_router`),
-  `services/` (логика: `capture`, `subbot_manager`, `stats`, `userbot`),
-  `db/` (`base` — движок/`init_db`, `models`, `repo` — все запросы),
-  `middlewares/` (`db` — сессия на апдейт + commit, `logging`), `keyboards/`, `utils/`.
-- **Онбординг** — FSM-мастер в `handlers/onboarding.py` (`/start`): согласие → что сохранять →
-  куда → готово, с «Назад». Флаг завершения — `BotSettings.onboarding_done`.
+- `bot/__main__.py` — конфигурация Bot/Dispatcher, polling и aiohttp webhook.
+- `bot/handlers/` — команды, onboarding и четыре типа Business updates.
+- `bot/services/capture.py` — захват, дедупликация пересылок и восстановление удалённого.
+- `bot/services/subbot_manager.py` — Telegram Managed Bots и безопасная webhook-маршрутизация по ID.
+- `bot/db/models.py`, `bot/db/repo.py` — модели и tenant-scoped запросы.
+- `bot/middlewares/` — транзакция БД на update и безопасное журналирование метаданных update.
 
-## Гнущиеся места / гочи
+Polling обслуживает основной бот. Webhook обязателен для Managed Bots. Главный endpoint —
+`/webhook/main`, суб-боты — `/webhook/subbot/{bot_id}`; оба проверяют
+`X-Telegram-Bot-Api-Secret-Token`.
 
-- **Миграций нет.** `init_db()` делает только `create_all` — НОВЫЕ КОЛОНКИ в существующих
-  таблицах не применятся к уже развёрнутой БД. При изменении схемы либо пересоздавай БД, либо
-  добавляй ручной `ALTER TABLE` (учитывай Postgres и SQLite).
-- **БД абстрагирована (Postgres на Dokploy / SQLite локально).** `DATABASE_URL` нормализуется
-  в `config.py`: `postgres://` и `postgresql://` → `postgresql+asyncpg://`. Не использовать
-  SQLite-специфику (был FTS5 — заменён на кросс-СУБД `ILIKE` в `repo.search_saved`).
-- **Datetime — naive UTC.** Колонки `TIMESTAMP WITHOUT TIME ZONE`; tz-aware значение роняет
-  asyncpg. Сохранять `datetime.now(timezone.utc).replace(tzinfo=None)`.
-- **Конфиг:** пустые строки опциональных env (`TG_API_ID`, `WEBHOOK_SECRET` и др.) → `None`
-  (валидатор `_empty_to_none`), иначе падает на старте. `OWNER_IDS` — CSV. Инфраструктура —
-  в env (один раз), всё пользовательское — в БД (без редеплоя).
-- **Polling = один инстанс на токен.** Два процесса с одним `BOT_TOKEN` дают
-  `TelegramConflictError`. У @BotFather должен быть включён **Business Mode**, иначе
-  бизнес-апдейты не приходят.
-- **`/api/stats`** отдаёт только агрегаты (без ID/имён); `users_total`, `saved_total`,
-  `media_total`, `deleted_total`, `db_size_*`. Сайт `web/` потребляет их (`data-stat` атрибуты).
-- **Userbot** (`services/userbot/`) — отложенный опциональный модуль (Telethon), по умолчанию
-  выключен (`USERBOT_ENABLED=false`).
+## Инварианты безопасности
+
+- Никогда не добавлять токены, пароли, приватные URI или содержимое `.env` в Git/логи.
+- Не включать bot token в webhook URL. Managed tokens получать через `getManagedBotToken` и не хранить.
+- Любой запрос к пользовательским данным обязан фильтровать по `owner_tg_id`/`owner_id`.
+- Медиа может находиться только в памяти во время загрузки и пересылки; на диске оно не хранится.
+- HTML пользовательского ввода экранировать через `bot.utils.text` и не обрезать готовую HTML-строку.
+- Webhook-режим должен fail closed без HTTPS URL и валидного `WEBHOOK_SECRET`.
+
+## Данные
+
+`SavedItem` хранит текст, Telegram file IDs, метаданные и ссылки на сообщения архива. Повторное медиа
+переиспользует уже загруженную архивную копию, но получает отдельную запись источника. Datetime в БД —
+naive UTC для совместимости с asyncpg.
+
+SQLite используется локально, PostgreSQL — в продакшене. `DATABASE_URL` с `postgres://` или
+`postgresql://` нормализуется в `postgresql+asyncpg://`.
+
+Автоматических миграций нет: `init_db()` выполняет только `create_all()`. Изменения схемы существующих
+развёртываний требуют явной миграции.

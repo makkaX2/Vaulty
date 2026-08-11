@@ -5,3 +5,8 @@ services:
     env_file: .env
     ports:
       - "${WEBHOOK_PORT:-8080}:${WEBHOOK_PORT:-8080}"
+    volumes:
+      - vaulty_data:/app/data
+
+volumes:
+  vaulty_data:

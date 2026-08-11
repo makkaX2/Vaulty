@@ -14,9 +14,8 @@ from bot.utils.filters import (
     detect_content_type,
     extract_file_ref,
     filter_allows,
-    is_view_once,
 )
-from bot.utils.text import safe
+from bot.utils.text import safe_limited
 
 logger = logging.getLogger("bot.capture")
 
@@ -50,17 +49,14 @@ def _sender_name(message: Message) -> str:
     return message.from_user.full_name if message.from_user else ""
 
 
-def _quote(text_value: str) -> str:
+def _quote(text_value: str, max_length: int = 700) -> str:
     tag = "blockquote expandable" if len(text_value) > 300 else "blockquote"
-    return f"<{tag}>{safe(text_value)}</blockquote>"
+    return f"<{tag}>{safe_limited(text_value, max_length)}</blockquote>"
 
 
 def _build_caption(message: Message, content_type: str, direction: str, view_once: bool) -> str:
     sender = message.from_user
-    if sender:
-        name = f'<a href="tg://user?id={sender.id}">{safe(sender.full_name)}</a>'
-    else:
-        name = "—"
+    name = f'<a href="tg://user?id={sender.id}">{safe_limited(sender.full_name, 200)}</a>' if sender else "—"
     arrow = "📥" if direction == "incoming" else "📤"
     fire = " 🔥" if view_once else ""
     body_text = message.text or message.caption or ""
@@ -68,11 +64,12 @@ def _build_caption(message: Message, content_type: str, direction: str, view_onc
     if content_type == "text":
         header = f"{arrow} {name}{fire}"
     else:
-        header = f"{arrow} {name} · {safe(CONTENT_TYPE_LABELS.get(content_type, content_type))}{fire}"
+        label = safe_limited(CONTENT_TYPE_LABELS.get(content_type, content_type), 64)
+        header = f"{arrow} {name} · {label}{fire}"
 
     if body_text:
-        return f"{header}\n{_quote(body_text)}"[:1024]
-    return header[:1024]
+        return f"{header}\n{_quote(body_text, max_length=650)}"
+    return header
 
 
 async def _reupload_media(
@@ -122,7 +119,7 @@ async def _save_one(
     force_view_once: bool = False,
 ) -> None:
     content_type = detect_content_type(message)
-    view_once = force_view_once or is_view_once(message)
+    view_once = force_view_once
 
     if content_type == "text" and not settings.save_messages:
         return
@@ -133,21 +130,33 @@ async def _save_one(
 
     file_id, file_unique_id = extract_file_ref(message, content_type)
 
-    if file_unique_id and await repo.saved_item_exists(session, owner_tg_id, file_unique_id):
-        return
+    existing = await repo.get_saved_item_by_source(
+        session,
+        owner_tg_id=owner_tg_id,
+        source_chat_id=message.chat.id,
+        source_msg_id=message.message_id,
+    )
+    archived = None
+    if existing is None and file_unique_id:
+        archived = await repo.find_archived_media(session, owner_tg_id, file_unique_id)
 
-    archive_msg_id: int | None = None
-    if content_type != "text" and file_id is not None:
+    archive_ref_chat_id = existing.archive_chat_id if existing else None
+    archive_msg_id = existing.archive_msg_id if existing else None
+    if archived is not None:
+        archive_ref_chat_id = archived.archive_chat_id
+        archive_msg_id = archived.archive_msg_id
+
+    if content_type != "text" and file_id is not None and archive_msg_id is None:
         try:
             caption = _build_caption(message, content_type, direction, view_once)
             sent = await _reupload_media(bot, archive_chat_id, content_type, file_id, caption)
             if sent is not None:
+                archive_ref_chat_id = archive_chat_id
                 archive_msg_id = sent.message_id
         except Exception:
             logger.exception("failed to archive media %s", message.message_id)
 
-    await repo.add_saved_item(
-        session,
+    values = dict(
         business_connection_id=message.business_connection_id,
         owner_tg_id=owner_tg_id,
         source_chat_id=message.chat.id,
@@ -159,11 +168,17 @@ async def _save_one(
         text=message.text or message.caption,
         file_id=file_id,
         file_unique_id=file_unique_id,
-        archive_chat_id=archive_chat_id,
+        archive_chat_id=archive_ref_chat_id,
         archive_msg_id=archive_msg_id,
         is_view_once=view_once,
-        is_edited=is_edited,
+        is_edited=is_edited or bool(existing and existing.is_edited),
     )
+    if existing is None:
+        await repo.add_saved_item(session, **values)
+    else:
+        for field, value in values.items():
+            setattr(existing, field, value)
+        await session.flush()
 
 
 async def capture_business_message(
@@ -175,6 +190,9 @@ async def capture_business_message(
     user_chat_id: int,
     is_edited: bool = False,
 ) -> None:
+    if not await repo.has_consent(session, owner_tg_id):
+        logger.warning("capture skipped until the owner accepts onboarding consent")
+        return
     settings = await repo.get_or_create_settings(session, owner_tg_id)
     if is_edited and not settings.capture_edited:
         return
@@ -213,11 +231,13 @@ async def handle_deleted(
     notify_chat_id: int | None,
     peer_name: str | None = None,
 ) -> None:
+    if not await repo.has_consent(session, owner_tg_id):
+        return
     settings = await repo.get_or_create_settings(session, owner_tg_id)
     if not settings.capture_deleted:
         return
 
-    items = await repo.find_saved_items(session, source_chat_id, message_ids)
+    items = await repo.find_saved_items(session, owner_tg_id, source_chat_id, message_ids)
     for item in items:
         item.is_deleted = True
 
@@ -227,17 +247,17 @@ async def handle_deleted(
     text_items = [i for i in items if i.content_type == "text" and i.text]
     media_items = [i for i in items if i.content_type != "text" and i.archive_chat_id and i.archive_msg_id]
 
-    where = f" в чате с <b>{safe(peer_name)}</b>" if peer_name else ""
+    where = f" в чате с <b>{safe_limited(peer_name, 256)}</b>" if peer_name else ""
     parts = [f"🗑 Удалено сообщений: <b>{len(message_ids)}</b>{where}"]
     if text_items:
         parts.append("\nУдалённый текст:")
-        parts.extend(_quote(i.text) for i in text_items[:10])
+        parts.extend(_quote(i.text, max_length=300) for i in text_items[:10])
     if media_items:
         parts.append(f"\n📎 Сохранённые медиа ниже: {len(media_items)}")
     if not text_items and not media_items:
         parts.append("\nСохранённых копий не нашлось.")
 
-    await bot.send_message(notify_chat_id, "\n".join(parts)[:4096])
+    await bot.send_message(notify_chat_id, "\n".join(parts))
 
     for item in media_items:
         try:

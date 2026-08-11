@@ -21,6 +21,13 @@ from bot.keyboards.inline import (
 logger = logging.getLogger("bot.onboarding")
 router = Router(name="onboarding")
 
+ONBOARDING_TOGGLE_FIELDS = {
+    "save_media",
+    "save_messages",
+    "capture_edited",
+    "capture_deleted",
+}
+
 CONSENT_TEXT = (
     "<b>Добро пожаловать!</b>\n\n"
     "Я сохраняю контент из личных чатов вашего бизнес-аккаунта: медиа, одноразовые "
@@ -39,8 +46,7 @@ DEST_TEXT = (
     "📢 <b>Свой канал</b> — пришлю инструкцию (нужно сделать меня админом канала)."
 )
 CHANNEL_PROMPT = (
-    "Перешлите сюда любое сообщение из вашего канала.\n"
-    "Я должен быть <b>администратором</b> этого канала."
+    "Перешлите сюда любое сообщение из вашего канала.\nЯ должен быть <b>администратором</b> этого канала."
 )
 
 
@@ -59,8 +65,6 @@ def _finish_text(settings) -> str:
         flags.append("правки")
     if settings.capture_deleted:
         flags.append("удаления")
-    if settings.download_view_once:
-        flags.append("одноразовые")
     return (
         "<b>Шаг 4/4 — Готово</b>\n\n"
         f"Сохраняю: {', '.join(flags) or '—'}\n"
@@ -113,7 +117,7 @@ async def ob_back_consent(call: CallbackQuery) -> None:
 async def ob_toggle(call: CallbackQuery, session: AsyncSession) -> None:
     field = call.data.split(":", 2)[2]
     settings = await repo.get_or_create_settings(session, call.from_user.id)
-    if hasattr(settings, field):
+    if field in ONBOARDING_TOGGLE_FIELDS:
         setattr(settings, field, not getattr(settings, field))
         await session.flush()
     await call.message.edit_reply_markup(reply_markup=ob_save_kb(settings))

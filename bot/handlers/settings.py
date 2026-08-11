@@ -11,6 +11,8 @@ from bot.keyboards.inline import (
     filters_menu,
     main_menu,
 )
+from bot.utils.filters import CONTENT_TYPE_LABELS
+from bot.utils.text import safe
 
 router = Router(name="settings")
 
@@ -55,6 +57,9 @@ async def open_filters(call: CallbackQuery, session: AsyncSession) -> None:
 @router.callback_query(F.data.startswith("filter:"))
 async def toggle_filter(call: CallbackQuery, session: AsyncSession) -> None:
     key = call.data.split(":", 1)[1]
+    if key not in CONTENT_TYPE_LABELS:
+        await call.answer("Неизвестный тип", show_alert=True)
+        return
     settings = await repo.get_or_create_settings(session, call.from_user.id)
     filters = dict(settings.content_filters or {})
     filters[key] = not filters.get(key, True)
@@ -73,7 +78,7 @@ async def open_connections(call: CallbackQuery, session: AsyncSession) -> None:
         rows = []
         for conn in conns:
             state = "вкл" if conn.is_enabled else "выкл"
-            rows.append(f"• <code>{conn.connection_id}</code> — {state}")
+            rows.append(f"• <code>{safe(conn.connection_id)}</code> — {state}")
         text = "🔗 <b>Подключения:</b>\n" + "\n".join(rows)
     await call.message.edit_text(text, reply_markup=back_menu())
     await call.answer()
