@@ -1,5 +1,5 @@
 aiogram>=3.30.0,<4
-SQLAlchemy[asyncio]>=2.0.51,<3
+SQLAlchemy[asyncio]>=2.0.52,<3
 asyncpg>=0.31.0,<1
 aiosqlite>=0.22.1,<1
 pydantic-settings>=2.15.0,<3
